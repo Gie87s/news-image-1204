@@ -1,40 +1,28 @@
 #!/usr/bin/env python3
-"""
-verify_layout.py - Tests each of the six news cards individually by rendering them
-on a test canvas and verifying that draw_card succeeds (no overflow).
-Prints PASS/FAIL per card.
-"""
-
 from PIL import Image, ImageDraw
-from build_image import STORIES, draw_card, CARD_W, CARD_H
+from build_image import STORIES, draw_card, CARD_W, CARD_H, get_fonts
 
-def verify_all_cards():
-    print("Verifying layout for all 6 cards...")
+def verify():
+    font_reg, font_bold, font_headline, font_masthead, font_subtitle, font_chip, font_footer = get_fonts()
     all_pass = True
-
-    # Test canvas dimensions matching individual card size
-    test_w = int(CARD_W)
-    test_h = int(CARD_H)
-
+    
     for i, story in enumerate(STORIES):
-        # Create a small test canvas for this card
-        img = Image.new("RGB", (test_w, test_h), color="#FAF7F2")
+        img = Image.new("RGB", (CARD_W, CARD_H), "#FFFFFF")
         draw = ImageDraw.Draw(img)
-
-        # Draw card at (0, 0, test_w, test_h)
-        success = draw_card(draw, (0, 0, test_w, test_h), story)
-
-        status = "PASS" if success else "FAIL"
-        print(f"Card {i+1} [{story['tag']}] - {story['headline']}: {status}")
-
-        if not success:
+        content_height = draw_card(draw, 0, 0, CARD_W, CARD_H, story, font_reg, font_bold, font_headline, font_chip)
+        
+        # Check if content fits within CARD_H
+        if content_height <= CARD_H:
+            print(f"Card {i+1} ({story['region']}): PASS (height: {content_height}px / {CARD_H}px)")
+        else:
+            print(f"Card {i+1} ({story['region']}): FAIL (overflow: height {content_height}px > {CARD_H}px)")
             all_pass = False
-
-    if all_pass:
-        print("\nAll cards verified successfully (PASS).")
-    else:
-        print("\nSome cards FAILED layout verification.")
+            
+    if not all_pass:
+        print("Layout verification failed.")
         exit(1)
+    else:
+        print("All 6 cards passed layout verification successfully.")
 
 if __name__ == "__main__":
-    verify_all_cards()
+    verify()

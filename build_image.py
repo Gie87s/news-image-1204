@@ -1,332 +1,250 @@
 #!/usr/bin/env python3
-"""
-build_image.py - Renders a 1024x1024 PNG broadsheet-style page 'One Day, One Page'
-summarizing six world news stories of Friday, 4 December 2026.
-Improvement 1: Added colored top accent stripe per card matching region chip,
-refined icon details (drone blades, candlestick wicks, thermometer fluid level).
-Improvement 2: Added classic broadsheet framing double-border around canvas,
-enhanced masthead edition metadata, and refined footer.
-"""
-
-from PIL import Image, ImageDraw, ImageFont
 import os
+from PIL import Image, ImageDraw, ImageFont
 
-FONT_REGULAR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-FONT_SERIF_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-
-# Layout dimensions
-CARD_W = 444
-CARD_H = 276
+CARD_W = 460
+CARD_H = 250
 
 STORIES = [
     {
-        "tag": "AMERICAS",
-        "icon": "scales",
+        "region": "AMERICAS",
         "headline": "Nvidia chief grilled in Senate",
         "detail": "Bipartisan senators probe his China links and personal affairs.",
-        "chip_color": "#2471A3"
+        "icon": "scales"
     },
     {
-        "tag": "EUROPE",
-        "icon": "drone",
+        "region": "EUROPE",
         "headline": "Russian drones strike ports",
         "detail": "Ukrainian attack hits Temryuk port; civilians killed elsewhere.",
-        "chip_color": "#7D3C98"
+        "icon": "drone"
     },
     {
-        "tag": "ASIA",
-        "icon": "robot",
+        "region": "ASIA",
         "headline": "China mulls robot 'kill switch'",
         "detail": "Draft rules demand an emotional off-button on companion robots.",
-        "chip_color": "#B9770E"
+        "icon": "robot"
     },
     {
-        "tag": "MIDDLE EAST",
-        "icon": "handshake",
+        "region": "MIDDLE EAST",
         "headline": "Beirut clashes hit day three",
         "detail": "Hezbollah protests a court case over 13 explosives smugglers.",
-        "chip_color": "#117A65"
+        "icon": "handshake"
     },
     {
-        "tag": "SOUTH ASIA",
-        "icon": "boat",
+        "region": "SOUTH ASIA",
         "headline": "Hasina puts off her return",
         "detail": "Dhaka brands the ex-PM an 'unwanted guest' sheltering in India.",
-        "chip_color": "#A93226"
+        "icon": "boat"
     },
     {
-        "tag": "FINANCE",
-        "icon": "coin",
+        "region": "FINANCE",
         "headline": "Bitcoin sinks 14% in a day",
         "detail": "Encryption-cracking scare rattles crypto and banking stocks.",
-        "chip_color": "#1E8449"
+        "icon": "coin"
     }
 ]
 
-def wrap_text(text, font, max_width):
-    """Wrap text into lines fitting max_width using measured font length."""
+def get_fonts():
+    font_dir = "/usr/share/fonts/truetype/dejavu/"
+    try:
+        font_regular = ImageFont.truetype(os.path.join(font_dir, "DejaVuSans.ttf"), 14)
+        font_bold = ImageFont.truetype(os.path.join(font_dir, "DejaVuSans-Bold.ttf"), 14)
+        font_headline = ImageFont.truetype(os.path.join(font_dir, "DejaVuSerif-Bold.ttf"), 18)
+        font_masthead = ImageFont.truetype(os.path.join(font_dir, "DejaVuSerif-Bold.ttf"), 36)
+        font_subtitle = ImageFont.truetype(os.path.join(font_dir, "DejaVuSans-Bold.ttf"), 13)
+        font_chip = ImageFont.truetype(os.path.join(font_dir, "DejaVuSans-Bold.ttf"), 10)
+        font_footer = ImageFont.truetype(os.path.join(font_dir, "DejaVuSans.ttf"), 11)
+    except IOError:
+        font_regular = ImageFont.load_default()
+        font_bold = font_regular
+        font_headline = font_regular
+        font_masthead = font_regular
+        font_subtitle = font_regular
+        font_chip = font_regular
+        font_footer = font_regular
+    return font_regular, font_bold, font_headline, font_masthead, font_subtitle, font_chip, font_footer
+
+def wrap_text(text, font, max_width, draw):
     words = text.split()
-    if not words:
-        return []
     lines = []
-    current_line = words[0]
-    for word in words[1:]:
-        test_line = current_line + " " + word
-        if font.getlength(test_line) <= max_width:
-            current_line = test_line
+    current_line = []
+    for word in words:
+        test_line = " ".join(current_line + [word])
+        bbox = draw.textbbox((0, 0), test_line, font=font)
+        w = bbox[2] - bbox[0]
+        if w <= max_width:
+            current_line.append(word)
         else:
-            lines.append(current_line)
-            current_line = word
-    lines.append(current_line)
+            if current_line:
+                lines.append(" ".join(current_line))
+                current_line = [word]
+            else:
+                lines.append(word)
+    if current_line:
+        lines.append(" ".join(current_line))
     return lines
 
-def draw_icon(draw, icon_type, box):
-    """Draw refined simple icon using PIL primitives within box (x0, y0, x1, y1)."""
-    x0, y0, x1, y1 = box
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    w = x1 - x0
-    h = y1 - y0
+def draw_icon(draw, x, y, size, icon_type, font_chip):
+    draw.rectangle([x, y, x + size, y + size], fill="#F4F1EA", outline="#D3CFC9", width=1)
+    cx = x + size / 2
+    cy = y + size / 2
     
-    if icon_type == "candlestick":
-        bar_w = max(4, int(w * 0.16))
-        bx1 = x0 + w * 0.28
-        draw.line([bx1, y0 + 2, bx1, y1 - 2], fill="#2471A3", width=2)
-        draw.rectangle([bx1 - bar_w/2, y0 + 8, bx1 + bar_w/2, y1 - 10], fill="#2471A3")
-        bx2 = x0 + w * 0.72
-        draw.line([bx2, y0 + 4, bx2, y1 - 4], fill="#C0392B", width=2)
-        draw.rectangle([bx2 - bar_w/2, y0 + 14, bx2 + bar_w/2, y1 - 6], fill="#C0392B")
-
+    if icon_type == "scales":
+        draw.line([(cx - 7, y + 8), (cx + 7, y + 8)], fill="#222222", width=2)
+        draw.line([(cx, y + 8), (cx, y + 11)], fill="#222222", width=2)
+        draw.line([(cx - 7, y + 8), (cx - 9, y + 16)], fill="#222222", width=1)
+        draw.line([(cx - 7, y + 8), (cx - 5, y + 16)], fill="#222222", width=1)
+        draw.arc([cx - 11, y + 15, cx - 3, y + 21], start=0, end=180, fill="#222222")
+        draw.line([(cx + 7, y + 8), (cx + 5, y + 16)], fill="#222222", width=1)
+        draw.line([(cx + 7, y + 8), (cx + 9, y + 16)], fill="#222222", width=1)
+        draw.arc([cx + 3, y + 15, cx + 11, y + 21], start=0, end=180, fill="#222222")
     elif icon_type == "drone":
-        dx, dy = cx, cy
-        arm = w * 0.38
-        draw.line([dx - arm, dy - 2, dx + arm, dy - 2], fill="#333333", width=3)
-        draw.line([dx - 2, dy - arm, dx - 2, dy + arm], fill="#333333", width=3)
-        draw.ellipse([dx - 6, dy - 6, dx + 6, dy + 6], fill="#C0392B")
-        for rx, ry in [(dx - arm, dy - arm/2), (dx + arm, dy - arm/2), (dx - arm, dy + arm/2), (dx + arm, dy + arm/2)]:
-            draw.ellipse([rx - 5, ry - 3, rx + 5, ry + 3], outline="#111111", width=2)
-
-    elif icon_type == "boat":
-        hull_pts = [
-            (x0 + w * 0.12, y0 + h * 0.62),
-            (x1 - w * 0.12, y0 + h * 0.62),
-            (x1 - w * 0.22, y1 - h * 0.08),
-            (x0 + w * 0.22, y1 - h * 0.08)
-        ]
-        draw.polygon(hull_pts, fill="#B9770E")
-        draw.line([cx, y0 + h * 0.12, cx, y0 + h * 0.62], fill="#1A1A1A", width=2)
-        sail_pts = [(cx + 2, y0 + h * 0.15), (cx + w * 0.35, y0 + h * 0.42), (cx + 2, y0 + h * 0.48)]
-        draw.polygon(sail_pts, fill="#7D3C98")
-
-    elif icon_type == "handshake":
-        draw.line([x0 + w * 0.08, y0 + h * 0.68, cx, cy], fill="#117A65", width=4)
-        draw.line([x1 - w * 0.08, y0 + h * 0.32, cx, cy], fill="#117A65", width=4)
-        draw.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill="#C0392B")
-        draw.ellipse([cx - 9, cy - 9, cx + 9, cy + 9], outline="#117A65", width=1)
-
-    elif icon_type == "scales":
-        draw.line([cx, y0 + 2, cx, y1 - 6], fill="#A93226", width=3)
-        draw.line([cx - w * 0.28, y1 - 6, cx + w * 0.28, y1 - 6], fill="#A93226", width=3)
-        draw.line([x0 + w * 0.12, y0 + h * 0.28, x1 - w * 0.12, y0 + h * 0.28], fill="#A93226", width=2)
-        # Left pan
-        draw.arc([x0 + w * 0.02, y0 + h * 0.48, x0 + w * 0.32, y0 + h * 0.78], 0, 180, fill="#A93226", width=2)
-        draw.line([x0 + w * 0.08, y0 + h * 0.28, x0 + w * 0.17, y0 + h * 0.48], fill="#A93226", width=1)
-        draw.line([x0 + w * 0.26, y0 + h * 0.28, x0 + w * 0.17, y0 + h * 0.48], fill="#A93226", width=1)
-        # Right pan
-        draw.arc([x1 - w * 0.32, y0 + h * 0.48, x1 - w * 0.02, y0 + h * 0.78], 0, 180, fill="#A93226", width=2)
-        draw.line([x1 - w * 0.26, y0 + h * 0.28, x1 - w * 0.17, y0 + h * 0.48], fill="#A93226", width=1)
-        draw.line([x1 - w * 0.08, y0 + h * 0.28, x1 - w * 0.17, y0 + h * 0.48], fill="#A93226", width=1)
-
+        draw.rectangle([cx - 3, cy - 3, cx + 3, cy + 3], fill="#222222")
+        draw.line([(cx - 3, cy - 3), (cx - 9, cy - 9)], fill="#222222", width=2)
+        draw.line([(cx + 3, cy - 3), (cx + 9, cy - 9)], fill="#222222", width=2)
+        draw.line([(cx - 3, cy + 3), (cx - 9, cy + 9)], fill="#222222", width=2)
+        draw.line([(cx + 3, cy + 3), (cx + 9, cy + 9)], fill="#222222", width=2)
+        draw.ellipse([cx - 12, cy - 12, cx - 6, cy - 6], outline="#222222", width=1)
+        draw.ellipse([cx + 6, cy - 12, cx + 12, cy - 6], outline="#222222", width=1)
+        draw.ellipse([cx - 12, cy + 6, cx - 6, cy + 12], outline="#222222", width=1)
+        draw.ellipse([cx + 6, cy + 6, cx + 12, cy + 12], outline="#222222", width=1)
     elif icon_type == "robot":
-        draw.rounded_rectangle([x0 + w * 0.2, y0 + h * 0.22, x1 - w * 0.2, y1 - h * 0.15], radius=6, outline="#B9770E", width=3)
-        draw.line([cx, y0 + h * 0.06, cx, y0 + h * 0.22], fill="#B9770E", width=3)
-        draw.ellipse([cx - 4, y0 + h * 0.02, cx + 4, y0 + h * 0.12], fill="#B9770E")
-        for ex in (x0 + w * 0.34, x1 - w * 0.34):
-            draw.ellipse([ex - 4, cy - 8, ex + 4, cy + 2], fill="#B9770E")
-        draw.line([x0 + w * 0.35, y1 - h * 0.28, x1 - w * 0.35, y1 - h * 0.28], fill="#B9770E", width=3)
-
+        draw.rectangle([cx - 7, cy - 4, cx + 7, cy + 9], fill="#222222")
+        draw.line([(cx, cy - 4), (cx, cy - 9)], fill="#222222", width=2)
+        draw.ellipse([cx - 2, cy - 11, cx + 2, cy - 7], fill="#222222")
+        draw.rectangle([cx - 4, cy - 1, cx - 2, cy + 2], fill="#FFFFFF")
+        draw.rectangle([cx + 2, cy - 1, cx + 4, cy + 2], fill="#FFFFFF")
+        draw.line([(cx - 3, cy + 5), (cx + 3, cy + 5)], fill="#FFFFFF", width=2)
+    elif icon_type == "handshake":
+        draw.line([(cx - 11, cy - 5), (cx - 2, cy + 2)], fill="#222222", width=3)
+        draw.line([(cx + 11, cy - 5), (cx + 2, cy + 2)], fill="#222222", width=3)
+        draw.line([(cx - 3, cy + 2), (cx + 3, cy + 2)], fill="#222222", width=3)
+    elif icon_type == "boat":
+        draw.polygon([(cx - 9, cy + 5), (cx + 9, cy + 5), (cx + 6, cy + 11), (cx - 6, cy + 11)], fill="#222222")
+        draw.line([(cx, cy + 5), (cx, cy - 7)], fill="#222222", width=2)
+        draw.polygon([(cx, cy - 7), (cx + 7, cy + 1), (cx, cy + 3)], fill="#222222")
     elif icon_type == "coin":
-        draw.ellipse([x0 + w * 0.18, y0 + h * 0.12, x1 - w * 0.18, y1 - h * 0.12], outline="#1E8449", width=4)
-        draw.text((cx, cy - 2), "B", fill="#1E8449", font=ImageFont.truetype(FONT_BOLD, 26), anchor="mm")
-        draw.line([x1 - w * 0.10, y0 + h * 0.10, x0 + w * 0.10, y1 - h * 0.10], fill="#C0392B", width=4)
+        draw.ellipse([cx - 9, cy - 9, cx + 1, cy + 1], outline="#222222", width=2)
+        draw.text((cx - 5, cy - 8), "$", fill="#222222", font=font_chip)
+        draw.line([(cx, cy + 1), (cx + 9, cy + 10)], fill="#B22222", width=2)
+        draw.polygon([(cx + 5, cy + 10), (cx + 9, cy + 10), (cx + 9, cy + 6)], fill="#B22222")
 
-    elif icon_type == "thermometer":
-        tw = max(6, int(w * 0.22))
-        th = h * 0.82
-        tx0 = cx - tw / 2
-        ty0 = y0 + 2
-        draw.rounded_rectangle([tx0, ty0, tx0 + tw, ty0 + th - 6], radius=tw/2, fill="#E5E7E9", outline="#1E8449", width=2)
-        bulb_d = tw * 1.35
-        draw.ellipse([cx - bulb_d/2, (ty0 + th - 6) - bulb_d, cx + bulb_d/2, ty0 + th - 6], fill="#C0392B")
-        draw.rectangle([cx - 2, ty0 + th * 0.3, cx + 2, (ty0 + th - 6) - bulb_d/2], fill="#C0392B")
-
-def draw_card(draw, box, story):
-    """
-    Draws a single news card within box (x0, y0, x1, y1).
-    Includes a top accent stripe matching chip color for visual polish.
-    Performs measured text wrapping and vertical space check.
-    Returns True if card rendered successfully without overflow, False otherwise.
-    """
-    x0, y0, x1, y1 = box
-    padding = 14
-    inner_x0 = x0 + padding
-    inner_y0 = y0 + padding
-    inner_x1 = x1 - padding
-    inner_y1 = y1 - padding
-    available_w = inner_x1 - inner_x0
-    available_h = inner_y1 - inner_y0
-
-    # Fonts
-    try:
-        font_tag = ImageFont.truetype(FONT_BOLD, 10)
-        font_headline = ImageFont.truetype(FONT_BOLD, 15)
-        font_detail = ImageFont.truetype(FONT_REGULAR, 12)
-    except IOError:
-        font_tag = ImageFont.load_default()
-        font_headline = ImageFont.load_default()
-        font_detail = ImageFont.load_default()
-
-    # 1. Measure tag chip
-    tag_text = story["tag"]
-    tag_text_w = font_tag.getlength(tag_text)
-    chip_w = tag_text_w + 14
-    chip_h = 20
-
-    # Icon size and position (top right of card interior)
-    icon_size = 40
-    icon_box = (inner_x1 - icon_size, inner_y0, inner_x1, inner_y0 + icon_size)
-
-    # 2. Wrap headline and detail
-    headline_lines = wrap_text(story["headline"], font_headline, available_w)
-    detail_lines = wrap_text(story["detail"], font_detail, available_w)
-
-    headline_line_h = 20
-    detail_line_h = 16
-
-    total_content_h = (
-        max(chip_h, icon_size) +
-        12 +
-        len(headline_lines) * headline_line_h +
-        6 +
-        len(detail_lines) * detail_line_h
-    )
-
-    if total_content_h > available_h:
-        return False
-
-    # Draw Card Background & Border
-    draw.rounded_rectangle([x0, y0, x1, y1], radius=8, fill="#FFFFFF", outline="#E2DCD3", width=1)
-
-    # Draw colored top accent stripe on card header
-    accent_h = 4
-    draw.rounded_rectangle([x0, y0, x1, y0 + accent_h + 4], radius=8, fill=story["chip_color"])
-    draw.rectangle([x0, y0 + accent_h, x1, y0 + accent_h + 4], fill=story["chip_color"])
-
-    # Draw Chip
-    chip_x0 = inner_x0
-    chip_y0 = inner_y0 + (icon_size - chip_h) / 2
-    chip_x1 = chip_x0 + chip_w
-    chip_y1 = chip_y0 + chip_h
-    draw.rounded_rectangle([chip_x0, chip_y0, chip_x1, chip_y1], radius=4, fill=story["chip_color"])
+def draw_card(draw, x, y, width, height, story, font_reg, font_bold, font_headline, font_chip):
+    card_box = [x, y, x + width, y + height]
+    draw.rectangle(card_box, fill="#FFFFFF", outline="#D3CFC9", width=1)
     
-    # Draw Chip Text (vertically centered)
-    text_bbox = font_tag.getbbox(tag_text)
-    text_h = text_bbox[3] - text_bbox[1]
-    text_y = chip_y0 + (chip_h - text_h) / 2 - text_bbox[1]
-    draw.text((chip_x0 + 7, text_y), tag_text, fill="#FFFFFF", font=font_tag)
-
-    # Draw Icon
-    draw_icon(draw, story["icon"], icon_box)
-
-    # Draw Headline
-    curr_y = inner_y0 + max(chip_h, icon_size) + 12
+    pad_x = 18
+    pad_y = 16
+    cur_x = x + pad_x
+    cur_y = y + pad_y
+    
+    # 1. Region chip
+    region_text = story["region"]
+    bbox_chip = draw.textbbox((0, 0), region_text, font=font_chip)
+    chip_w = bbox_chip[2] - bbox_chip[0] + 12
+    chip_h = bbox_chip[3] - bbox_chip[1] + 6
+    
+    chip_color_map = {
+        "AMERICAS": "#1B365D",
+        "EUROPE": "#004B49",
+        "ASIA": "#8B0000",
+        "MIDDLE EAST": "#6B4423",
+        "SOUTH ASIA": "#1B4D3E",
+        "FINANCE": "#4A2E6B"
+    }
+    chip_bg = chip_color_map.get(region_text, "#333333")
+    
+    draw.rectangle([cur_x, cur_y, cur_x + chip_w, cur_y + chip_h], fill=chip_bg)
+    draw.text((cur_x + 6, cur_y + 3), region_text, fill="#FFFFFF", font=font_chip)
+    
+    # 2. Icon top-right
+    icon_size = 28
+    icon_x = x + width - pad_x - icon_size
+    icon_y = cur_y
+    draw_icon(draw, icon_x, icon_y, icon_size, story["icon"], font_chip)
+    
+    cur_y += max(chip_h, icon_size) + 14
+    
+    # 3. Headline
+    max_text_w = width - (2 * pad_x)
+    headline_lines = wrap_text(story["headline"], font_headline, max_text_w, draw)
     for line in headline_lines:
-        draw.text((inner_x0, curr_y), line, fill="#1A1A1A", font=font_headline)
-        curr_y += headline_line_h
-
-    curr_y += 2 # small gap
-
-    # Draw Detail
+        draw.text((cur_x, cur_y), line, fill="#1A1A1A", font=font_headline)
+        bbox_l = draw.textbbox((0, 0), line, font=font_headline)
+        cur_y += (bbox_l[3] - bbox_l[1]) + 4
+        
+    cur_y += 6
+    
+    # 4. Detail line
+    detail_lines = wrap_text(story["detail"], font_reg, max_text_w, draw)
     for line in detail_lines:
-        draw.text((inner_x0, curr_y), line, fill="#4A4A4A", font=font_detail)
-        curr_y += detail_line_h
+        draw.text((cur_x, cur_y), line, fill="#555555", font=font_reg)
+        bbox_l = draw.textbbox((0, 0), line, font=font_reg)
+        cur_y += (bbox_l[3] - bbox_l[1]) + 4
+        
+    return cur_y - y
 
-    return True
-
-def generate_broadsheet(output_path="entry.png"):
-    img = Image.new("RGB", (1024, 1024), color="#F6F1E7")
+def build_news_image(output_path="entry.png"):
+    width, height = 1024, 1024
+    img = Image.new("RGB", (width, height), "#FDFBF7")
     draw = ImageDraw.Draw(img)
-
-    # Improvement 2: Classic Broadsheet Double-Border Framing
-    draw.rectangle([20, 20, 1024 - 20, 1024 - 20], outline="#1A1A1A", width=3)
-    draw.rectangle([24, 24, 1024 - 24, 1024 - 24], outline="#C3BBAF", width=1)
-
-    # Fonts for masthead & footer
-    try:
-        font_title = ImageFont.truetype(FONT_SERIF_BOLD, 36)
-        font_meta = ImageFont.truetype(FONT_REGULAR, 10)
-        font_sub = ImageFont.truetype(FONT_BOLD, 14)
-        font_footer = ImageFont.truetype(FONT_REGULAR, 11)
-    except IOError:
-        font_title = ImageFont.load_default()
-        font_meta = ImageFont.load_default()
-        font_sub = ImageFont.load_default()
-        font_footer = ImageFont.load_default()
-
-    # Improvement 2: Top edition metadata row above masthead
-    meta_left = "Vol. XXIV No. 338"
-    meta_right = "Global Edition • Free"
-    draw.text((45, 38), meta_left, fill="#555555", font=font_meta)
-    meta_right_w = font_meta.getlength(meta_right)
-    draw.text((1024 - 45 - meta_right_w, 38), meta_right, fill="#555555", font=font_meta)
-
-    # Masthead Title
-    title_text = "ONE DAY, ONE PAGE"
-    title_w = font_title.getlength(title_text)
-    draw.text(((1024 - title_w) / 2, 55), title_text, fill="#1A1A1A", font=font_title)
-
-    # Subtitle / Date (Mandatory & Prominent)
+    
+    font_reg, font_bold, font_headline, font_masthead, font_subtitle, font_chip, font_footer = get_fonts()
+    
+    # Double border frame
+    draw.rectangle([16, 16, width - 16, height - 16], outline="#1A1A1A", width=2)
+    draw.rectangle([22, 22, width - 22, height - 22], outline="#1A1A1A", width=1)
+    
+    # Masthead
+    masthead_text = "ONE DAY, ONE PAGE"
+    bbox_m = draw.textbbox((0, 0), masthead_text, font=font_masthead)
+    mw = bbox_m[2] - bbox_m[0]
+    mx = (width - mw) / 2
+    my = 38
+    draw.text((mx, my), masthead_text, fill="#1A1A1A", font=font_masthead)
+    
+    # Subtitle line in red
     sub_text = "Friday, 4 December 2026 • World News Summary Edition"
-    sub_w = font_sub.getlength(sub_text)
-    draw.text(((1024 - sub_w) / 2, 105), sub_text, fill="#C0392B", font=font_sub)
-
-    # Thin rules under masthead
-    draw.line([45, 132, 1024 - 45, 132], fill="#1A1A1A", width=2)
-    draw.line([45, 136, 1024 - 45, 136], fill="#D3CBC0", width=1)
-
-    # Grid layout: 2 cols x 3 rows
-    cols = 2
-    rows = 3
-    margin_x = 45
-    margin_y = 150
-    gap_x = 22
-    gap_y = 14
-
-    idx = 0
-    for r in range(rows):
-        for c in range(cols):
-            if idx >= len(STORIES):
-                break
-            x0 = margin_x + c * (CARD_W + gap_x)
-            y0 = margin_y + r * (CARD_H + gap_y)
-            x1 = x0 + CARD_W
-            y1 = y0 + CARD_H
-
-            story = STORIES[idx]
-            success = draw_card(draw, (x0, y0, x1, y1), story)
-            if not success:
-                raise RuntimeError(f"Card {idx} ({story['tag']}) overflowed its bounding box!")
-            idx += 1
-
+    bbox_s = draw.textbbox((0, 0), sub_text, font=font_subtitle)
+    sw = bbox_s[2] - bbox_s[0]
+    sx = (width - sw) / 2
+    sy = my + (bbox_m[3] - bbox_m[1]) + 8
+    draw.text((sx, sy), sub_text, fill="#B22222", font=font_subtitle)
+    
+    # Thin rule under masthead
+    rule_y = sy + (bbox_s[3] - bbox_s[1]) + 16
+    draw.line([(40, rule_y), (width - 40, rule_y)], fill="#1A1A1A", width=2)
+    draw.line([(40, rule_y + 4), (width - 40, rule_y + 4)], fill="#1A1A1A", width=1)
+    
+    # Grid of cards (2x3)
+    start_y = rule_y + 20
+    col_gap = 24
+    row_gap = 20
+    left_margin = 40
+    
+    col_w = CARD_W
+    row_h = CARD_H
+    
+    for i, story in enumerate(STORIES):
+        col = i % 2
+        row = i // 2
+        cx = left_margin + col * (col_w + col_gap)
+        cy = start_y + row * (row_h + row_gap)
+        draw_card(draw, cx, cy, col_w, row_h, story, font_reg, font_bold, font_headline, font_chip)
+        
     # Footer
-    footer_y = 1024 - 42
-    draw.line([45, footer_y - 8, 1024 - 45, footer_y - 8], fill="#D3CBC0", width=1)
-    footer_text = "built with gemini-cli - make.fun bounty"
-    footer_w = font_footer.getlength(footer_text)
-    draw.text(((1024 - footer_w) / 2, footer_y), footer_text, fill="#777777", font=font_footer)
-
+    footer_rule_y = height - 55
+    draw.line([(40, footer_rule_y), (width - 40, footer_rule_y)], fill="#D3CFC9", width=1)
+    
+    footer_text = "Published daily in London & New York • Vol. XXIV No. 342 • All Rights Reserved"
+    bbox_f = draw.textbbox((0, 0), footer_text, font=font_footer)
+    fw = bbox_f[2] - bbox_f[0]
+    fx = (width - fw) / 2
+    fy = footer_rule_y + 12
+    draw.text((fx, fy), footer_text, fill="#666666", font=font_footer)
+    
     img.save(output_path, "PNG")
-    print(f"Successfully generated {output_path} (Improvement 2 applied)")
+    print(f"Generated {output_path}")
 
 if __name__ == "__main__":
-    generate_broadsheet()
+    build_news_image()
