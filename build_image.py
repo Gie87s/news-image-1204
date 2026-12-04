@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 build_image.py - Renders a 1024x1024 PNG broadsheet-style page 'One Day, One Page'
-summarizing six world news stories of Thursday, 3 December 2026.
+summarizing six world news stories of Friday, 4 December 2026.
 Improvement 1: Added colored top accent stripe per card matching region chip,
 refined icon details (drone blades, candlestick wicks, thermometer fluid level).
 Improvement 2: Added classic broadsheet framing double-border around canvas,
@@ -22,44 +22,44 @@ CARD_H = 276
 STORIES = [
     {
         "tag": "AMERICAS",
-        "icon": "candlestick",
-        "headline": "Warren Buffett dies at 96",
-        "detail": "The investing legend's death marks the end of an era in American finance.",
+        "icon": "scales",
+        "headline": "Nvidia chief grilled in Senate",
+        "detail": "Bipartisan senators probe his China links and personal affairs.",
         "chip_color": "#2471A3"
     },
     {
         "tag": "EUROPE",
         "icon": "drone",
-        "headline": "Russian strikes kill 25 in Ukraine",
-        "detail": "Drones hit central Kyiv; the German embassy damaged.",
+        "headline": "Russian drones strike ports",
+        "detail": "Ukrainian attack hits Temryuk port; civilians killed elsewhere.",
         "chip_color": "#7D3C98"
     },
     {
-        "tag": "AFRICA",
-        "icon": "boat",
-        "headline": "224 migrants feared dead",
-        "detail": "Boat carrying ~300 capsizes off Mauritania.",
+        "tag": "ASIA",
+        "icon": "robot",
+        "headline": "China mulls robot 'kill switch'",
+        "detail": "Draft rules demand an emotional off-button on companion robots.",
         "chip_color": "#B9770E"
     },
     {
-        "tag": "ASIA",
+        "tag": "MIDDLE EAST",
         "icon": "handshake",
-        "headline": "Kim Jong Un meets Xi in Beijing",
-        "detail": "China vows firm support after first state visit in years.",
+        "headline": "Beirut clashes hit day three",
+        "detail": "Hezbollah protests a court case over 13 explosives smugglers.",
         "chip_color": "#117A65"
     },
     {
-        "tag": "MIDDLE EAST",
-        "icon": "scales",
-        "headline": "UN: war crimes in Lebanon",
-        "detail": "Report finds both Israel and Hezbollah likely responsible.",
+        "tag": "SOUTH ASIA",
+        "icon": "boat",
+        "headline": "Hasina puts off her return",
+        "detail": "Dhaka brands the ex-PM an 'unwanted guest' sheltering in India.",
         "chip_color": "#A93226"
     },
     {
-        "tag": "CLIMATE",
-        "icon": "thermometer",
-        "headline": "World crosses 2C threshold",
-        "detail": "UN experts warn of catastrophic heatwaves ahead.",
+        "tag": "FINANCE",
+        "icon": "coin",
+        "headline": "Bitcoin sinks 14% in a day",
+        "detail": "Encryption-cracking scare rattles crypto and banking stocks.",
         "chip_color": "#1E8449"
     }
 ]
@@ -136,6 +136,19 @@ def draw_icon(draw, icon_type, box):
         draw.arc([x1 - w * 0.32, y0 + h * 0.48, x1 - w * 0.02, y0 + h * 0.78], 0, 180, fill="#A93226", width=2)
         draw.line([x1 - w * 0.26, y0 + h * 0.28, x1 - w * 0.17, y0 + h * 0.48], fill="#A93226", width=1)
         draw.line([x1 - w * 0.08, y0 + h * 0.28, x1 - w * 0.17, y0 + h * 0.48], fill="#A93226", width=1)
+
+    elif icon_type == "robot":
+        draw.rounded_rectangle([x0 + w * 0.2, y0 + h * 0.22, x1 - w * 0.2, y1 - h * 0.15], radius=6, outline="#B9770E", width=3)
+        draw.line([cx, y0 + h * 0.06, cx, y0 + h * 0.22], fill="#B9770E", width=3)
+        draw.ellipse([cx - 4, y0 + h * 0.02, cx + 4, y0 + h * 0.12], fill="#B9770E")
+        for ex in (x0 + w * 0.34, x1 - w * 0.34):
+            draw.ellipse([ex - 4, cy - 8, ex + 4, cy + 2], fill="#B9770E")
+        draw.line([x0 + w * 0.35, y1 - h * 0.28, x1 - w * 0.35, y1 - h * 0.28], fill="#B9770E", width=3)
+
+    elif icon_type == "coin":
+        draw.ellipse([x0 + w * 0.18, y0 + h * 0.12, x1 - w * 0.18, y1 - h * 0.12], outline="#1E8449", width=4)
+        draw.text((cx, cy - 2), "B", fill="#1E8449", font=ImageFont.truetype(FONT_BOLD, 26), anchor="mm")
+        draw.line([x1 - w * 0.10, y0 + h * 0.10, x0 + w * 0.10, y1 - h * 0.10], fill="#C0392B", width=4)
 
     elif icon_type == "thermometer":
         tw = max(6, int(w * 0.22))
@@ -273,7 +286,7 @@ def generate_broadsheet(output_path="entry.png"):
     draw.text(((1024 - title_w) / 2, 55), title_text, fill="#1A1A1A", font=font_title)
 
     # Subtitle / Date (Mandatory & Prominent)
-    sub_text = "Thursday, 3 December 2026 • World News Summary Edition"
+    sub_text = "Friday, 4 December 2026 • World News Summary Edition"
     sub_w = font_sub.getlength(sub_text)
     draw.text(((1024 - sub_w) / 2, 105), sub_text, fill="#C0392B", font=font_sub)
 
